@@ -17,8 +17,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-set(OpenCV_DIR "C:/opencv_s/build/install" CACHE PATH "Path containing OpenCVConfig.cmake")
-set(TRT_DIR "C:/tensorRT/TensorRT-10.12.0.36.Windows.win10.cuda-11.8/TensorRT-10.12.0.36" CACHE PATH "TensorRT installation root")
+set(OpenCV_DIR "C:/deps/opencv/build" CACHE PATH "Path containing OpenCVConfig.cmake")
+set(TRT_DIR "C:/deps/TensorRT-11.1.0.106" CACHE PATH "TensorRT installation root")
 
 set(GLFW_DIR "${CMAKE_SOURCE_DIR}/3rdparty/glfw")
 set(IMGUI_DIR "${CMAKE_SOURCE_DIR}/3rdparty/imgui")
@@ -150,9 +150,9 @@ add_test(NAME pipeline_model_contract COMMAND test_pipeline)
 set_tests_properties(pipeline_model_contract PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 
 
-target_link_libraries(limr nvinfer_10)
+target_link_libraries(limr nvinfer_11)
 target_link_libraries(limr cudart)
-target_link_libraries(limr nvonnxparser_10)
+target_link_libraries(limr nvonnxparser_11)
 target_link_libraries(limr ${OpenCV_LIBS})
 target_link_libraries(limr glfw opengl32)
 target_link_libraries(limr nppc)
@@ -163,9 +163,9 @@ target_link_libraries(limr comdlg32)
 
 target_link_libraries(test_file_dialog PRIVATE comdlg32)
 
-target_link_libraries(test_pipeline nvinfer_10)
+target_link_libraries(test_pipeline nvinfer_11)
 target_link_libraries(test_pipeline cudart)
-target_link_libraries(test_pipeline nvonnxparser_10)
+target_link_libraries(test_pipeline nvonnxparser_11)
 target_link_libraries(test_pipeline ${OpenCV_LIBS})
 target_link_libraries(test_pipeline nppc)
 target_link_libraries(test_pipeline nppial)
@@ -174,16 +174,16 @@ target_link_libraries(test_pipeline nppig)
 
 target_link_libraries(test_input_thread ${OpenCV_LIBS})
 target_link_libraries(test_input_thread cudart)
-target_link_libraries(test_input_thread nvinfer_10)
-target_link_libraries(test_input_thread nvonnxparser_10)
+target_link_libraries(test_input_thread nvinfer_11)
+target_link_libraries(test_input_thread nvonnxparser_11)
 target_link_libraries(test_input_thread nppc)
 target_link_libraries(test_input_thread nppial)
 target_link_libraries(test_input_thread nppist)
 target_link_libraries(test_input_thread nppig)
 
-target_link_libraries(test_engine_contract nvinfer_10)
+target_link_libraries(test_engine_contract nvinfer_11)
 target_link_libraries(test_engine_contract cudart)
-target_link_libraries(test_engine_contract nvonnxparser_10)
+target_link_libraries(test_engine_contract nvonnxparser_11)
 target_link_libraries(test_heatmap cudart)
 
 
@@ -199,12 +199,10 @@ install(TARGETS limr
 
 # 设置需要的动态库列表
 set(REQUIRED_DLLS
-    # --- OpenCV (仅保留核心模块) ---
-    opencv_core455.dll
-    opencv_imgcodecs455.dll
-    opencv_imgproc455.dll
-    opencv_videoio455.dll
-    opencv_videoio_ffmpeg455_64.dll  # MP4解码必备，不做链接但必须存在
+    # --- OpenCV (world 模块，含全部功能) ---
+    opencv_world454.dll
+    opencv_videoio_ffmpeg454_64.dll  # MP4解码必备，不做链接但必须存在
+    opencv_videoio_msmf454_64.dll    # Windows Media Foundation 后端
 
     # --- CUDA / NPP (根据你的代码依赖) ---
     cudart64_110.dll
@@ -212,23 +210,21 @@ set(REQUIRED_DLLS
     nppidei64_11.dll    # SwapChannels (nppiSwapChannels)
     nppc64_11.dll       # NPP Core (基础依赖)
 
-    # --- TensorRT 隐式依赖 (最容易漏的) ---
+    # --- TensorRT 隐式依赖 ---
     cublas64_11.dll     # 矩阵运算核心
     cublasLt64_11.dll   # 轻量级矩阵运算 (RTX 30/40系常需)
-    zlibwapi.dll        # TensorRT解压模型依赖 (经常缺失!)
 
     # --- TensorRT 核心 ---
-    nvinfer_10.dll
-    nvinfer_plugin_10.dll
-    nvinfer_builder_resource_10.dll
-    nvonnxparser_10.dll
+    nvinfer_11.dll
+    nvinfer_plugin_11.dll
+    nvonnxparser_11.dll
 )
 
 # 构建需要拷贝的DLL列表
 set(ALL_DLLS "")
 
 # 查找并添加OpenCV DLLs
-set(OPENCV_BIN_DIR "${OpenCV_DIR}/x64/vc16/bin")
+set(OPENCV_BIN_DIR "${OpenCV_DIR}/x64/vc15/bin")
 foreach(dll_name ${REQUIRED_DLLS})
     if(dll_name MATCHES "^opencv_")
         set(dll_path "${OPENCV_BIN_DIR}/${dll_name}")
@@ -260,7 +256,7 @@ foreach(dll_name ${REQUIRED_DLLS})
 endforeach()
 
 # 查找并添加TensorRT DLLs
-set(TRT_BIN_DIR "${TRT_DIR}/lib")
+set(TRT_BIN_DIR "${TRT_DIR}/bin")
 foreach(dll_name ${REQUIRED_DLLS})
     if(dll_name MATCHES "^(nvinfer|nvonnxparser|zlibwapi)")
         set(dll_path "${TRT_BIN_DIR}/${dll_name}")

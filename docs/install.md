@@ -17,9 +17,9 @@ FastVision is currently a Windows x64 project.
 | Windows | Windows 10 x64 | Windows 11 should also work with a compatible toolchain |
 | Visual Studio | Visual Studio 2019 16.x | MSVC v142, x64, C++17 |
 | CMake | 3.15.7 | The project declares a minimum version of 3.10 |
-| CUDA Toolkit | 11.6 | The current build cache uses `nvcc` 11.6 |
-| TensorRT | 10.12.0.36 | Windows x64 package, TensorRT 10 libraries |
-| OpenCV | 4.5.5 | Shared Release build |
+| CUDA Toolkit | 12.4 | Copy MSBuild integration files to VS 2019 directory |
+| TensorRT | 11.1.0.106 | Windows x64 package, TensorRT 11 libraries |
+| OpenCV | 4.5.4 / 4.5.5 | Shared Release build; official pre-built exe or self-compiled |
 | GPU | CUDA-capable NVIDIA GPU | A current NVIDIA driver is required |
 
 The exact versions above are the known-good combination. Other versions may
@@ -37,9 +37,9 @@ Download third-party software only from the official sources below.
 | CMake | [CMake downloads](https://cmake.org/download/) |
 | CMake older releases | [CMake release archive](https://cmake.org/files/) |
 | NVIDIA driver | [NVIDIA driver downloads](https://www.nvidia.com/Download/index.aspx) |
-| CUDA Toolkit 11.6 | [CUDA 11.6 download archive](https://developer.nvidia.com/cuda-11-6-0-download-archive?target_arch=x86_64&target_os=Windows&target_version=10) |
+| CUDA Toolkit 12.4 | [CUDA 12.4 download archive](https://developer.nvidia.com/cuda-12-4-0-download-archive?target_arch=x86_64&target_os=Windows&target_version=10) |
 | TensorRT | [TensorRT downloads and getting started](https://developer.nvidia.com/tensorrt-getting-started) |
-| OpenCV 4.5.5 | [OpenCV 4.5.5 release](https://opencv.org/release/opencv-4-5-5/) |
+| OpenCV 4.5.4 / 4.5.5 | [OpenCV 4.5.5 release](https://opencv.org/release/opencv-4-5-5/) · [OpenCV 4.5.4 exe](https://github.com/opencv/opencv/releases/tag/4.5.4) |
 | GLFW 3.4 | [Official repository](https://github.com/glfw/glfw) · [Release 3.4](https://github.com/glfw/glfw/releases/tag/3.4) · [Source ZIP](https://github.com/glfw/glfw/archive/refs/tags/3.4.zip) |
 | Dear ImGui 1.92.5 | [Official repository](https://github.com/ocornut/imgui) · [Release v1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.92.5) · [Source ZIP](https://github.com/ocornut/imgui/archive/refs/tags/v1.92.5.zip) |
 | Git for Windows | [Git for Windows](https://git-scm.com/install/windows.html) |
@@ -80,7 +80,7 @@ Install Visual Studio before installing CUDA so that the CUDA installer can
 register its Visual Studio integration.
 
 Install a driver that supports the selected CUDA Toolkit, then install CUDA
-11.6. A default installation is normally sufficient.
+12.4. A default installation is normally sufficient.
 
 Verify:
 
@@ -92,37 +92,46 @@ nvcc --version
 If `nvcc` is not found, add the CUDA `bin` directory to `PATH`, for example:
 
 ```text
-C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.6\bin
+C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin
 ```
+
+> **Note**: With VS 2019, CUDA 12.4's MSBuild integration files may not be
+> automatically installed to the VS directory. In this case CMake will report
+> `No CUDA toolset found`. Run the following command as Administrator to
+> manually copy the integration files:
+>
+> ```powershell
+> Copy-Item "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4\extras\visual_studio_integration\MSBuildExtensions\*" `
+>           "C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Microsoft\VC\v160\BuildCustomizations\" -Force
+> ```
 
 ## 4. Install TensorRT
 
-1. Download the Windows x64 TensorRT 10 package that matches your CUDA
-   environment. The verified package is `TensorRT-10.12.0.36`.
+1. Download the Windows x64 TensorRT 11 package that matches your CUDA
+   environment. The verified package is `TensorRT-11.1.0.106`.
 2. Extract it to a stable path, for example:
 
    ```text
-   C:\deps\TensorRT-10.12.0.36
+   C:\deps\TensorRT-11.1.0.106
    ```
 
 3. Confirm that the extracted directory contains:
 
    ```text
    include\NvInfer.h
-   lib\nvinfer_10.lib
-   lib\nvinfer_10.dll
-   lib\nvonnxparser_10.lib
-   samples\common
+   lib\nvinfer_11.lib
+   bin\nvinfer_11.dll
+   lib\nvonnxparser_11.lib
    ```
 
 The TensorRT root is passed to CMake as `TRT_DIR`. Do not point `TRT_DIR` at
 the `include` or `lib` subdirectory.
 
-For command-line execution outside the build directory, add TensorRT's `lib`
-directory to `PATH`:
+For command-line execution outside the build directory, add TensorRT's `bin`
+directory to `PATH` (TRT 11 places DLLs in `bin`, not `lib`):
 
 ```text
-C:\deps\TensorRT-10.12.0.36\lib
+C:\deps\TensorRT-11.1.0.106\bin
 ```
 
 ## 5. Install OpenCV
@@ -130,7 +139,33 @@ C:\deps\TensorRT-10.12.0.36\lib
 The current project uses OpenCV for image/video I/O and CPU-side image
 operations. It does not require CUDA-enabled OpenCV or `opencv_contrib`.
 
-### Option A: use an existing compatible OpenCV 4.5.5 installation
+### Option A: use the official pre-built exe (recommended, easiest)
+
+Download and run `opencv-4.5.4-vc14_vc15.exe`. It self-extracts to a directory
+(e.g. `C:\deps\opencv\build`). `OpenCVConfig.cmake` is located at the extraction
+root:
+
+```text
+C:\deps\opencv\build
+├── OpenCVConfig.cmake
+├── include\
+└── x64\
+    └── vc15\        ← VS 2019 can use vc15; ABI-compatible
+        ├── bin\     ← DLLs (opencv_world454.dll, etc.)
+        └── lib\     ← .lib files
+```
+
+Set `OpenCV_DIR` to the extraction root. Add the DLL directory to `PATH`:
+
+```text
+C:\deps\opencv\build\x64\vc15\bin
+```
+
+The official build uses `opencv_world454.dll` (the "world" merged module)
+instead of individual module DLLs. The current `CMakeLists.txt` is already
+configured for the world module.
+
+### Option B: use an existing compatible OpenCV 4.5.5 installation
 
 Set `OpenCV_DIR` to the directory containing `OpenCVConfig.cmake`. The verified
 layout is:
@@ -141,7 +176,7 @@ C:\opencv_s\build\install
 └── x64\vc16\bin
 ```
 
-### Option B: build a minimal shared OpenCV 4.5.5 installation
+### Option C: build a minimal shared OpenCV 4.5.5 installation
 
 After extracting the OpenCV 4.5.5 source, run:
 
@@ -167,8 +202,8 @@ C:\deps\opencv-4.5.5-install
 ```
 
 If your OpenCV DLL directory differs from `x64\vc16\bin`, add the actual
-directory to `PATH`. The project's post-build copy logic currently looks for
-the verified OpenCV 4.5.5/vc16 layout.
+directory to `PATH` and update `OPENCV_BIN_DIR` in `CMakeLists.txt`
+accordingly.
 
 ## 6. Obtain and verify the source tree
 
@@ -233,8 +268,8 @@ run:
 ```powershell
 cmake -S . -B build `
       -G "Visual Studio 16 2019" -A x64 `
-      -DOpenCV_DIR="C:/deps/opencv-4.5.5-install" `
-      -DTRT_DIR="C:/deps/TensorRT-10.12.0.36"
+      -DOpenCV_DIR="C:/deps/opencv/build" `
+      -DTRT_DIR="C:/deps/TensorRT-11.1.0.106"
 ```
 
 Replace both paths with your actual installation paths. Forward slashes are
@@ -245,10 +280,14 @@ If more than one CUDA Toolkit is installed, select one explicitly:
 ```powershell
 cmake -S . -B build `
       -G "Visual Studio 16 2019" -A x64 `
-      -DOpenCV_DIR="C:/deps/opencv-4.5.5-install" `
-      -DTRT_DIR="C:/deps/TensorRT-10.12.0.36" `
-      -DCUDA_TOOLKIT_ROOT_DIR="C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v11.6"
+      -DOpenCV_DIR="C:/deps/opencv/build" `
+      -DTRT_DIR="C:/deps/TensorRT-11.1.0.106" `
+      -DCUDA_TOOLKIT_ROOT_DIR="C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.4"
 ```
+
+> **CUDA compiler error**: If you see `No CUDA toolset found`, the CUDA
+> MSBuild integration is not properly set up. Follow the copy command in
+> Section 3.3 to install the integration files, then re-run CMake.
 
 Do not reuse a build directory generated with a different Visual Studio,
 CUDA, TensorRT, or OpenCV installation. Use a new build directory in that
@@ -350,6 +389,9 @@ environment.
 - If Visual Studio was installed after CUDA, repair or reinstall the CUDA
   Toolkit integration.
 - Pass `CUDA_TOOLKIT_ROOT_DIR` explicitly when multiple CUDA versions exist.
+- **CUDA 12.4 + VS 2019**: If you get `No CUDA toolset found`, run the
+  `Copy-Item` command from Section 3.3 as Administrator to copy the MSBuild
+  integration files into the VS directory.
 
 ### CMake cannot find OpenCV
 
@@ -357,13 +399,22 @@ Set `OpenCV_DIR` to the directory containing `OpenCVConfig.cmake`, not merely
 the OpenCV source directory:
 
 ```powershell
--DOpenCV_DIR="C:/deps/opencv-4.5.5-install"
+-DOpenCV_DIR="C:/deps/opencv/build"
 ```
 
-### `nvinfer_10.lib` or `nvonnxparser_10.lib` is missing
+If using the official pre-built exe (OpenCV 4.5.4), DLLs are in `x64\vc15\bin`.
+If self-compiled (OpenCV 4.5.5), they are typically in `x64\vc16\bin`. The
+current `CMakeLists.txt` defaults to the vc15 path.
 
-Confirm that `TRT_DIR` is the TensorRT extraction root and that its `lib`
-directory contains both `.lib` and `.dll` files.
+### `nvinfer_11.lib` or `nvonnxparser_11.lib` is missing
+
+Confirm that `TRT_DIR` is the TensorRT extraction root. In TRT 11, `.lib` files
+and `.dll` files are in separate subdirectories:
+
+```text
+<TRT_DIR>\lib\nvinfer_11.lib
+<TRT_DIR>\bin\nvinfer_11.dll
+```
 
 ### A DLL is missing when the executable starts
 
@@ -371,13 +422,13 @@ Check these locations in `PATH`, or copy the required DLLs beside the
 executable:
 
 ```text
-<OpenCV_DIR>\x64\vc16\bin
+<OpenCV_DIR>\x64\vc15\bin       (official exe) or x64\vc16\bin (self-compiled)
 <CUDA_ROOT>\bin
-<TRT_DIR>\lib
+<TRT_DIR>\bin                    (TRT 11 DLLs are in bin/)
 ```
 
-Typical runtime dependencies include OpenCV 4.5.5, CUDA runtime/NPP/cuBLAS,
-and TensorRT 10 DLLs. Exact filenames are listed in `CMakeLists.txt`.
+Typical runtime dependencies include OpenCV 4.5.4/4.5.5, CUDA runtime/NPP/cuBLAS,
+and TensorRT 11 DLLs. Exact filenames are listed in `CMakeLists.txt`.
 
 ### A TensorRT engine fails to deserialize
 

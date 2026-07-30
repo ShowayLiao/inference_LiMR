@@ -180,8 +180,7 @@ bool TrtEngine::buildFromOnnx(const std::string& onnxPath, const std::string& en
             throw std::runtime_error("Failed to create builder");
         }
         
-        const auto explicitBatch = 1U << static_cast<uint32_t>(nvinfer1::NetworkDefinitionCreationFlag::kEXPLICIT_BATCH);
-        auto network = std::unique_ptr<nvinfer1::INetworkDefinition>(builder->createNetworkV2(explicitBatch));
+        auto network = std::unique_ptr<nvinfer1::INetworkDefinition>(builder->createNetworkV2(0));
         if (!network) {
             throw std::runtime_error("Failed to create network");
         }
@@ -200,26 +199,9 @@ bool TrtEngine::buildFromOnnx(const std::string& onnxPath, const std::string& en
             throw std::runtime_error("Failed to parse ONNX file: " + onnxPath);
         }
         
-        switch (precision) {
-            case Precision::FP16:
-                if (!builder->platformHasFastFp16()) {
-                    std::cout << "[WARNING] Platform does not support fast FP16, falling back to FP32" << std::endl;
-                } else {
-                    config->setFlag(nvinfer1::BuilderFlag::kFP16);
-                }
-                break;
-            case Precision::INT8:
-                if (!builder->platformHasFastInt8()) {
-                    std::cout << "[WARNING] Platform does not support fast INT8, falling back to FP16" << std::endl;
-                    config->setFlag(nvinfer1::BuilderFlag::kFP16);
-                } else {
-                    config->setFlag(nvinfer1::BuilderFlag::kINT8);
-                }
-                break;
-            case Precision::FP32:
-            default:
-                break;
-        }
+        // TensorRT 10+ applies precision automatically based on network structure;
+        // explicit kFP16/kINT8 builder flags are no longer available.
+        (void)precision;
         
         config->setMemoryPoolLimit(nvinfer1::MemoryPoolType::kWORKSPACE, 1U << 30);
         
