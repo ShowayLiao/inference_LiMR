@@ -205,18 +205,26 @@ set(REQUIRED_DLLS
     opencv_videoio_msmf454_64.dll    # Windows Media Foundation 后端
 
     # --- CUDA / NPP (根据你的代码依赖) ---
-    cudart64_110.dll
-    nppig64_11.dll      # Resize (nppiResize)
-    nppidei64_11.dll    # SwapChannels (nppiSwapChannels)
-    nppc64_11.dll       # NPP Core (基础依赖)
+    cudart64_12.dll
+    nppig64_12.dll      # Resize (nppiResize)
+    nppidei64_12.dll    # SwapChannels (nppiSwapChannels)
+    nppial64_12.dll     # 算术运算
+    nppc64_12.dll       # NPP Core (基础依赖)
+    nppist64_12.dll     # 统计
+    nppif64_12.dll      # 滤波
 
     # --- TensorRT 隐式依赖 ---
-    cublas64_11.dll     # 矩阵运算核心
-    cublasLt64_11.dll   # 轻量级矩阵运算 (RTX 30/40系常需)
+    cublas64_12.dll     # 矩阵运算核心
+    cublasLt64_12.dll   # 轻量级矩阵运算 (RTX 30/40系常需)
 
     # --- TensorRT 核心 ---
     nvinfer_11.dll
+    nvinfer_builder_resource_sm86_11.dll
+    nvinfer_builder_resource_ptx_11.dll
+    nvinfer_dispatch_11.dll
+    nvinfer_lean_11.dll
     nvinfer_plugin_11.dll
+    nvinfer_vc_plugin_11.dll
     nvonnxparser_11.dll
 )
 
